@@ -31,7 +31,7 @@ spectra_library["Blackbody (set temperature below)"] = spectra_library["Flat (AB
 spectra_library["Phoenix Model (set temp, metallicity, and log(g) below)"] = spectra_library["Flat (AB)"]
 
 WAVELENGTH_RANGE = [900, 6500]
-FLUX_COLOR = "slateblue"
+FLUX_COLOR = "deepskyblue"
 BG_COLOR = "gold"
 SNR_COLOR = "orangered"
 MULTISOURCE = True
@@ -294,19 +294,19 @@ class source_widget():
                 outfile.write(spectrumdata)
 
             if True:
-            #try:
-                spectrum = load_synfits({"file": [f"../uploaded/{filename}"], "descs": "uploaded"})
+                try:
+                    spectrum = load_synfits({"file": [f"../uploaded/{filename}"], "descs": "uploaded"})
 
-                spectra_library[input_filename] = spectrum
-                for source in sources: # add to all the sources' lists
-                    if input_filename not in self.template.options:
-                        source.template.options.append(input_filename)
-                self.template.value = input_filename
-                os.remove(f"../uploaded/{filename}") # don't clutter the upload directory
-                unlock_calcbutton(None, None, None)
-            #except Exception as exc:
-                #print(exc)
-                #self.warning.text = str(exc)
+                    spectra_library[input_filename] = spectrum
+                    for source in sources: # add to all the sources' lists
+                        if input_filename not in self.template.options:
+                            source.template.options.append(input_filename)
+                    self.template.value = input_filename
+                    os.remove(f"../uploaded/{filename}") # don't clutter the upload directory
+                    unlock_calcbutton(None, None, None)
+                except Exception as exc:
+                    #print(exc)
+                    self.warning.text = str(exc)
         else:
             self.warning.text = "File too large"
 

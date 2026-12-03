@@ -78,7 +78,6 @@ class pyEDITHETC():
         #magnitude.value = target_star[sourceID]["magV"]
         self.parameters["current_star"] = star
 
-
     def recompute_star_flux(self):
         bp = stsyn.band("johnson,v")
 

@@ -89,11 +89,11 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         self.snr_plot = figure(height=540, title=f"", x_axis_label='microns', y_axis_label='SNR', tools=("crosshair,pan,reset,save,box_zoom,wheel_zoom"), toolbar_location="below")
         self.snr_plot.add_tools(hover)
         boxsnr = VArea(x="wavelength" , y1="snr_high", y2="snr_low", fill_color="teal", fill_alpha=0.5)
-        self.snr_plot.line("wavelength", "snr", source=self.obsdata_high, line_dash="solid", line_color="#82F6D1", line_width=1, line_alpha=0.8, legend_label=f'8m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
+        self.snr_plot.line("wavelength", "snr", source=self.obsdata_high, line_dash="solid", line_color="#82F6D1", line_width=1, line_alpha=0.8, legend_label=f'10m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_high, marker="x", color="red")
         self.snr_plot.line("wavelength", "snr", source=self.obsdata_low, line_dash="dashed", line_color='#82F6D1', line_width=1, line_alpha=0.8, legend_label=f'6m mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_low, marker="x", color="red")
-        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, legend_label=f'8m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
+        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, legend_label=f'10m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
         self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, legend_label=f'6m mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.add_glyph(self.polygon_data, boxsnr)
         ptssnr = self.snr_plot.scatter("wavelength", "snr", source=self.results_all, color="aquamarine")
@@ -376,7 +376,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
     def do_recalculate_exptime(self, newvalues):
         self.obsdata_low, self.baddata_low = self.exptimecalc(6, newvalues, self.obsdata_low, self.baddata_low)
-        self.obsdata_high, self.baddata_high = self.exptimecalc(8, newvalues, self.obsdata_high, self.baddata_high)
+        self.obsdata_high, self.baddata_high = self.exptimecalc(10, newvalues, self.obsdata_high, self.baddata_high)
 
         self.polygon_data.data = {"wavelength": np.asarray(self.obsdata_low.data["wavelength"]), "exptime_low": np.asarray(self.obsdata_low.data["exptime"]), "exptime_high": np.asarray(self.obsdata_high.data["exptime"]), "snr_low": np.asarray(self.obsdata_low.data["snr"]), "snr_high": np.asarray(self.obsdata_high.data["snr"])}
         self.results_all.data = {"wavelength": np.append(np.asarray(self.obsdata_low.data["wavelength"]),np.asarray(self.obsdata_high.data["wavelength"])), 
@@ -389,7 +389,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - SNR={np.round(self.newsnr.value, decimals=2)} - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'8m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
         self.snr_plot.title.text =  title_text
         self.spec_plot.title.text = title_text
 
@@ -464,7 +464,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         self.observation.obstime = (self.newexp.value * u.hr).to(u.s)
 
         self.obsdata_low, self.baddata_low = self.snrcalc(6, newvalues, self.obsdata_low, self.baddata_low)
-        self.obsdata_high, self.baddata_high = self.snrcalc(8, newvalues, self.obsdata_high, self.baddata_high)
+        self.obsdata_high, self.baddata_high = self.snrcalc(10, newvalues, self.obsdata_high, self.baddata_high)
 
         self.polygon_data.data = {"wavelength": np.asarray(self.obsdata_low.data["wavelength"]), "exptime_low": np.asarray(self.obsdata_low.data["exptime"]), "exptime_high": np.asarray(self.obsdata_high.data["exptime"]), "snr_low": np.asarray(self.obsdata_low.data["snr"]), "snr_high": np.asarray(self.obsdata_high.data["snr"])}
         self.results_all.data = {"wavelength": np.append(np.asarray(self.obsdata_low.data["wavelength"]),np.asarray(self.obsdata_high.data["wavelength"])), 
@@ -473,7 +473,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - Exptime={np.round(self.newexp.value, decimals=2)} hrs - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'8m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
         self.snr_plot.title.text = title_text
         self.spec_plot.title.text = title_text
 
@@ -522,6 +522,8 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
     def star_callback(self, attr, old, new):
         print(attr, old, new)
+        self.stellar_magnitude.value = self.target_star[new]["magV"]
+        self.stellar_radius.value = self.target_star[new]["stellar_radius"]
         self.inputs.data.update({"new_star": [new], "scene": [True]})
 
     def stellarmag_callback(self, attr, old, new):

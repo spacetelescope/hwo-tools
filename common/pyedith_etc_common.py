@@ -84,8 +84,14 @@ class pyEDITHETC():
 
         self.stellar_magnitude.value = self.parameters["magV"]
         self.stellar_radius.value = self.parameters["stellar_radius"]
-        # we do not move the star from 10 pc, we merely provide the magnitude (and flux) at 10 pc and pyEDITH does the rest
-        new_star = self.parameters["current_star"].normalize(self.parameters["magV"] * u.ABmag, band=bp, force="taper")
+        self.renorm.active = True
+        self.parameters["renorm"] = True
+
+        if self.parameters["renorm"]:
+            # we do not move the star from 10 pc, we merely provide the magnitude (and flux) at 10 pc and pyEDITH does the rest
+            new_star = self.parameters["current_star"].normalize(self.parameters["magV"] * u.ABmag, band=bp, force="taper")
+        else:
+            new_star = self.parameters["current_star"]
         flux = new_star(self.parameters["wavelength"]<< u.micron)
         #magnitude.value = parameters["magV"] # make sure it matches what was used
         self.parameters["Fstar_10pc"] = syn.units.convert_flux(self.parameters["wavelength"], flux, u.photon / (u.s * u.cm**2 * u.nm)).value
@@ -101,15 +107,15 @@ class pyEDITHETC():
 
 
         # should always be present
-        if "filt" in newvalues.data:
-            filt = newvalues.data["filt"][0]
-            self.parameters["filt"] = filt
-            #print("Updated filter", filt)
-            del newvalues.data["filt"]
+        if "new_filtstr" in newvalues.data:
+            filtstr = newvalues.data["new_filtstr"][0]
+            print("Updated filter", filtstr)
+            self.parameters["filt"] = [x for x in self.filter_list if x.name == filtstr][0]
+            del newvalues.data["new_filtstr"]
             if self.parameters["observing_mode"] == "IMAGER":
-                self.parameters["wavelength"] = filt.center.to_value(u.micron)
+                self.parameters["wavelength"] = self.parameters["filt"].center.to_value(u.micron)
             else:
-                self.parameters["wavelength"] = filt.wavelength.to_value(u.micron)
+                self.parameters["wavelength"] = self.parameters["filt"].wavelength.to_value(u.micron)
             # the fluxes are wavelength-dependent
             self.recompute_star_flux()
             self.recompute_planet_flux()

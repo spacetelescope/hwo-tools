@@ -8,7 +8,7 @@ import datetime
 
 import numpy as np
 from bokeh.plotting import figure
-from bokeh.models import ColumnDataSource, Paragraph, Range1d, RadioGroup, RadioButtonGroup, HoverTool, VArea
+from bokeh.models import ColumnDataSource, Checkbox, Range1d, RadioGroup, RadioButtonGroup, HoverTool, VArea
 from bokeh.models.widgets import Slider, Div, Select, Button, FileInput
 from bokeh.models.layouts import TabPanel, Tabs
 from bokeh.layouts import row, column, layout
@@ -149,8 +149,8 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         boxsnr = VArea(x="wavelength" , y1="snr_high", y2="snr_low", fill_color="blue", fill_alpha=0.5)
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_high, marker="x", color="red")
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_low, marker="x", color="red")
-        self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, line_dash="solid", line_color='#82AFF6', line_alpha=0.5, legend_label=f'8m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
-        self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, line_dash="dashed", line_color='#82AFF6', line_alpha=0.5, legend_label=f'6m mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
+        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, line_dash="solid", line_color='#82AFF6', line_alpha=0.5, legend_label=f'8m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
+        self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, line_dash="dashed", line_color='#82AFF6', line_alpha=0.5, legend_label=f'6m mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.add_glyph(self.polygon_data, boxsnr)
         ptssnr = self.snr_plot.scatter("wavelength", "snr", source=self.results_all)
         self.snr_plot.hover.renderers = [ptssnr]
@@ -211,6 +211,9 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         self.stellar_magnitude = Slider(title="V Magnitude of Star", value=12., start=-6, end=20, step=0.1, direction="rtl", sizing_mode="stretch_width") 
         self.stellar_magnitude.on_change("value", self.stellarmag_callback)
+
+        self.renorm = Checkbox(label="Renormalize Spectrum", active=True)
+        self.renorm.on_change("active", self.renorm_callback)
 
         self.stellar_radius = Slider(title="Radius of Star", value=1., start=.1, end=12., step=0.1, sizing_mode="stretch_width") 
         self.stellar_radius.on_change("value", self.stellar_radius_callback)
@@ -275,6 +278,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         # set up wavelengths
         self.parameters["wavelength"] = np.linspace(0.365, 1.8, 100)
         self.parameters["filter_list"] = FILTERS["UVIS 1"]
+        self.parameters["filt"] = [x for x in self.parameters["filter_list"] if x.name == "CI_1E592.9"][0]
         self.parameters["CRb_multiplier"] = 2. # factor to multiply the background by (used for differential imaging)
         #self.parameters["photometric_aperture_radius"] = None#0.85 # radius of the photometric aperture in units of lambda/D
         self.parameters["psf_trunc_ratio"] = 0.3 # truncate the off-axis PSFs at this level 
@@ -339,6 +343,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         # star must be loaded first, because planet flux is relative to star.
         self.inputs.data["new_star"] = ["G2V star"]
         self.inputs.data["new_planet"] = ["Earth"]
+        self.parameters["wavelength_of_interest"] = self.parameters["filter_list"][0].center.to_value(u.micron)
         # Bootstrap problem: The star is loaded first, but without (re)loading the planet first. So we need to
         # load the planet first, specially.
         self.load_planet(self.inputs.data["new_planet"][0])
@@ -369,9 +374,11 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         # 1. Calculation time for the filter of interest
         try:
+            self.update_calculation(newvalues)
             filter_of_interest = self.parameters["wavelength_of_interest"]
             newvalues.data["observation"] = [True]
-            newvalues.data["filt"] = [x for x in self.parameters["filter_list"] if x.name == filter_of_interest]
+            newvalues.data["new_filtstr"] = [x.name for x in self.parameters["filter_list"] if x.name == filter_of_interest]
+            print("Wavelength of Interest", newvalues.data)
             self.update_calculation(newvalues)
             pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, ETC_validation=False, mode="exposure_time")
             self.observation.obstime = self.observation.exptime # seconds
@@ -379,20 +386,20 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             self.warning.text = "<p style='color:Tomato;'>ERROR: Inputs out of bounds. Try again</p>"
             self.exptime_compute.label = "Compute"
             obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "band_hi": [], "band_lo": [], "noise_hi": [], "noise_lo": [], "snr": []}
-            baddata.data={"wavelength": np.asarray([x.center for x in self.parameters["filter_list"]])}
+            baddata.data={"wavelength": np.asarray([x.center for x in self.filter_list])}
             return obsdata, baddata
         except Exception as err:
             self.warning.text = f"<p style='color:Tomato;'>{str(err)}</p>"
             self.exptime_compute.label = "Compute"
             obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "band_hi": [], "band_lo": [], "noise_hi": [], "noise_lo": [], "snr": []}
-            baddata.data={"wavelength": np.asarray([x.center for x in self.parameters["filter_list"]])}
+            baddata.data={"wavelength": np.asarray([x.center for x in self.filter_list])}
             return obsdata, baddata
 
         # now, assuming that was successful, compute SNR for the rest of the filters
-        newwarnings=[]
-        for filt in self.filter_list:
+        newwarnings=set()
+        for filtstr in [x.name for x in self.parameters["filter_list"]]:
             newvalues.data["observation"] = [True]
-            newvalues.data["filt"] = [filt]
+            newvalues.data["new_filtstr"] = [filtstr]
 
             self.update_calculation(newvalues)
 
@@ -423,7 +430,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
             message = stringlogging.getvalue()
             if message is not None:
-                newwarnings.append(message)
+                newwarnings.update(message)
                 #bad_wavelengths.append(self.observation.wavelength.to_value(u.um))
             #print("SNR", newsnr.value * np.ones_like(observation.wavelength.value))
             #print("Exptime", observation.exptime)
@@ -437,8 +444,8 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             exptime = self.observation.exptime[0] << u.h
             if np.isfinite(exptime):
                 good.append(True)
-                bwidth.append(filt.bandwidth)
-                name.append(filt.name)
+                bwidth.append(self.parameters["filt"].bandwidth)
+                name.append(self.parameters["filt"].name)
                 wave_filters.append(self.observation.wavelength.to_value(u.um)[0])
                 exptime_filters.append(self.observation.obstime.to_value(u.hr))
                 #print(self.observation.obstime.to_value(u.hr))
@@ -488,6 +495,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - SNR={np.round(self.newsnr.value, decimals=2)} - {self.EACS[self.eac_buttons.active]}"
+        self.snr_plot.legend.items = [(f'8m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
         self.snr_plot.title.text =  title_text
         self.spec_plot.title.text = title_text
 
@@ -510,9 +518,9 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         newvalues.data.update({"new_telescope_diameter": [diameter], "observatory": [True]})
 
         newwarnings=set()
-        for filt in self.filter_list:
+        for filtstr in [x.name for x in self.parameters["filter_list"]]:
             newvalues.data["observation"] = [True]
-            newvalues.data["filt"] = [filt]
+            newvalues.data["new_filtstr"] = [filtstr]
 
             self.update_calculation(newvalues)
 
@@ -549,10 +557,10 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             snr = self.observation.fullsnr[0]
             if np.isfinite(snr):
                 good.append(True)
-                bwidth.append(filt.bandwidth)
-                name.append(filt.name)
+                bwidth.append(self.parameters["filt"].bandwidth)
+                name.append(self.parameters["filt"].name)
                 wave_filters.append(self.observation.wavelength.to_value(u.um)[0])
-                exptime_filters.append(self.newexp.value)
+                exptime_filters.append(self.newexp.value << u.hr)
                 fpfs_filters.append(self.scene.Fp_over_Fs[0].value)
                 obs_filters.append(obs[0].value)
                 noise_hi.append(obs[0].value + noise[0].value/2.)
@@ -603,6 +611,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - Exptime={np.round(self.newexp.value, decimals=2)} hrs - {self.EACS[self.eac_buttons.active]}"
+        self.snr_plot.legend.items = [(f'8m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
         self.snr_plot.title.text = title_text
         self.spec_plot.title.text = title_text
 
@@ -613,11 +622,22 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.inputs.data.update({"new_eac": [self.EACS[new]], "observatory": [True]})
 
     def photbands_callback(self, attr, old, new):
+        # This does a few important non-obvious things:
+        # 1 - switch out the list of filter bandpasses that pyEDITH will use
+        # 2 - reset the "wavelength of interest" to be valid for the new set of bandpasses
+        # 3 - pass the name of a filter IN the new set of filter bandpasses, to update_calculation.
+        print(attr, old, new)
         self.parameters["filter_list"] = FILTERS[new]
+        print(self.parameters["filter_list"])
+        self.parameters["wavelength"] = np.linspace(0.365, 1.8, 100) # have to reset the wavelength to allow the range check to pass. This will immediately be reset by each filter in turn.
         self.filter_list = pE.parse_input.parse_filters(self.parameters)
-        self.reffilter.value=FILTERS[new][-1].name
-        self.reffilter.options=[x.name for x in FILTERS[new]]
-        self.inputs.data.update({"new_filt": [new], "scene": [True]})
+        self.reffilter.value=self.parameters["filter_list"][-1].name
+        self.reffilter.options=[x.name for x in self.parameters["filter_list"]]
+        self.inputs.data.update({"new_filtstr": [self.parameters["filter_list"][-1].name], "scene": [True]})
+
+    def renorm_callback(self, attr, old, new):
+        self.parameters["renorm"] = new
+        self.inputs.data.update({"new_renorm": [new], "observation": [True]})
 
     def reffilter_callback(self, attr, old, new):
         print(attr, old, new)

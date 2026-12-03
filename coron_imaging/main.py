@@ -247,10 +247,10 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.exp_snr_toggle = RadioGroup(labels=["Solve For Exposure Time", "Solve For SNR"], active=0)
         def exp_snr_callback(active, old, new):
             if (new == 0):
-                self.controls.children = [self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.reffilter, self.hrpanel1, self.star, self.starparam, 
+                self.controls.children = [self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.reffilter, self.hrpanel1, self.star, self.renorm, self.starparam,
                                           self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning]
             elif new == 1:
-                self.controls.children = [self.intro, self.exp_snr_toggle, self.newexp, self.photbands, self.reffilter, self.hrpanel1, self.star, self.starparam, 
+                self.controls.children = [self.intro, self.exp_snr_toggle, self.newexp, self.photbands, self.reffilter, self.hrpanel1, self.star, self.renorm, self.starparam,
                                           self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.snr_compute, self.upload, self.warning]
             #controls.change.emit()
             #outputs.change.emit()
@@ -258,7 +258,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.exp_snr_toggle.on_change("active", exp_snr_callback)
 
         # this is the initial for-exptime selection
-        self.controls.children=[self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.reffilter, self.hrpanel1, self.star, self.starparam, self.distance, 
+        self.controls.children=[self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.reffilter, self.hrpanel1, self.star, self.renorm, self.starparam, self.distance, 
                                 self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning]
 
         outputs = Tabs(tabs=[self.spec_panel, self.snr_panel, self.info_panel], sizing_mode="inherit")
@@ -284,6 +284,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.parameters["psf_trunc_ratio"] = 0.3 # truncate the off-axis PSFs at this level 
         #self.parameters["bandwidth"] = 0.2
         self.parameters["regrid_wavelength"] = False # set the flag to do this. We also need to specify a few other parameters.
+        self.parameters["renorm"] = True
 
         # The Astrophysical 
         # STAR
@@ -637,7 +638,11 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
     def renorm_callback(self, attr, old, new):
         self.parameters["renorm"] = new
-        self.inputs.data.update({"new_renorm": [new], "observation": [True]})
+        if new:
+            self.stellar_magnitude.visible = True
+        else:
+            self.stellar_magnitude.visible = False
+        self.inputs.data.update({"scene": [True]})
 
     def reffilter_callback(self, attr, old, new):
         print(attr, old, new)

@@ -191,11 +191,11 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         def exp_snr_callback(active, old, new):
             if (new == 0):
                 print(self.controls.children)
-                self.controls.children = [self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.refwave, self.hrpanel1, self.star, self.starparam,
+                self.controls.children = [self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.refwave, self.hrpanel1, self.star, self.renorm, self.starparam,
                                           self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning]
             elif new == 1:
                 print(self.controls.children)
-                self.controls.children = [self.intro, self.exp_snr_toggle, self.newexp, self.photbands, self.refwave, self.hrpanel1, self.star, self.starparam,
+                self.controls.children = [self.intro, self.exp_snr_toggle, self.newexp, self.photbands, self.refwave, self.hrpanel1, self.star, self.renorm, self.starparam,
                                           self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.snr_compute, self.upload, self.warning]
             #controls.change.emit()
             #outputs.change.emit()
@@ -203,7 +203,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         self.exp_snr_toggle.on_change("active", exp_snr_callback)
 
         # this is the initial for-exptime selection
-        self.controls.children=[self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.refwave, self.hrpanel1, self.star, self.starparam, self.distance,
+        self.controls.children=[self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.refwave, self.hrpanel1, self.star, self.renorm, self.starparam, self.distance,
                                 self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning]
 
         outputs = Tabs(tabs=[self.spec_panel, self.snr_panel, self.info_panel], sizing_mode="inherit")
@@ -232,10 +232,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         self.parameters["psf_trunc_ratio"] = 0.3 # truncate the off-axis PSFs at this level
 
         self.parameters["regrid_wavelength"] = True # set the flag to do this. We also need to specify a few other parameters.
-        #self.parameters["spectral_resolution"] = np.array([70, 140, 90]) #np.array([140])  # we're going to define three spectral channels. These are the spectral resolutions for each channel. i.e. all spectral bins in a given channel will have a fixed resolution.
-        #self.parameters["channel_bounds"] = np.array([0.5, 1.0]) #np.array([]) # specify the boundaries between the channels in um
-        #self.parameters["lam_low"] = [0.36, 0.5, 1.0]
-        #self.parameters["lam_high"] = [0.5, 1.0, 1.7]
+        self.parameters["renorm"] = True
 
         # The Astrophysical
         # STAR
@@ -502,7 +499,11 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
     def renorm_callback(self, attr, old, new):
         self.parameters["renorm"] = new
-        self.inputs.data.update({"new_renorm": [new], "observation": [True]})
+        if new:
+            self.stellar_magnitude.visible = True
+        else:
+            self.stellar_magnitude.visible = False
+        self.inputs.data.update({"scene": [True]})
 
     def refwave_callback(self, attr, old, new):
         self.parameters["wavelength_of_interest"] = new

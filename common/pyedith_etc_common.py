@@ -82,10 +82,10 @@ class pyEDITHETC():
     def recompute_star_flux(self):
         bp = stsyn.band("johnson,v")
 
-        self.stellar_magnitude.value = self.parameters["magV"]
-        self.stellar_radius.value = self.parameters["stellar_radius"]
-        self.renorm.active = True
-        self.parameters["renorm"] = True
+        self.parameters["magV"] = self.stellar_magnitude.value
+        self.parameters["stellar_radius"] = self.stellar_radius.value
+        #self.renorm.active = True
+        #self.parameters["renorm"] = True
 
         if self.parameters["renorm"]:
             # we do not move the star from 10 pc, we merely provide the magnitude (and flux) at 10 pc and pyEDITH does the rest

@@ -8,7 +8,7 @@ import numpy as np, astropy.units as u
 from functools import partial
 
 from bokeh.plotting import figure
-from bokeh.models import ColumnDataSource, HoverTool, Range1d, VArea
+from bokeh.models import ColumnDataSource, HoverTool, Range1d, VArea, Checkbox
 from bokeh.layouts import row, column
 from bokeh.models.widgets import Slider, Select, Div, Button, FileInput
 from bokeh.models.layouts import TabPanel, Tabs
@@ -21,7 +21,7 @@ import ifs_help as h
 
 from syotools.spectra.spec_defaults import syn_spectra_library
 from syotools.spectra.utils import load_txtfile, load_synfits
-from syotools.models import Telescope, IFS, Source, SourceIFSExposure
+from syotools.models import Telescope, Source, SourceIFSExposure
 
 spectra_library = copy.deepcopy(syn_spectra_library)
 # remove the existing blackbody entries
@@ -38,7 +38,7 @@ MULTISOURCE = True
 
 FLUXUNIT = u.erg / u.s / u.cm**2 / u.AA
 
-APERTURE_UPPER = 8.0 * u.m
+APERTURE_UPPER = 10.0 * u.m
 APERTURE_LOWER = 6.0 * u.m
 
 hwo = Telescope() 
@@ -123,6 +123,7 @@ def update_snr(band_name, instrument_name, exptime):
 def update_data(): # use this one for updating synphot templates 
     global sources
     global hwo
+    global exp
     global instrument
     global suitable_bands
     global instrument_info
@@ -133,7 +134,7 @@ def update_data(): # use this one for updating synphot templates
     for idx, panel in enumerate(sources):
         template = panel.template
         redshift = panel.redshift
-        magnitude = panel.magnitude
+        stellar_magnitude = panel.stellar_magnitude
         bb_temperature = panel.bb_temperature
         phoenix_metal = panel.phoenix_metal
         phoenix_logg = panel.phoenix_logg
@@ -148,13 +149,13 @@ def update_data(): # use this one for updating synphot templates
         exp.disable()
         
         source = Source() 
-        source.set_sed(template.value, magnitude.value, redshift.value, 0., library=spectra_library)
+        source.set_sed(template.value, stellar_magnitude.value, redshift.value, 0., library=spectra_library, renorm=panel.renorm.active)
 
         if ('Blackbody' in template.value):      #<---- update the blackbody curve here. 
             wave = np.linspace(100,30000,300) << u.Angstrom
             bb = syn.spectrum.SourceSpectrum(syn.models.BlackBody1D, temperature=bb_temperature.value)
             bb.z = redshift.value
-            bb = bb.normalize(magnitude.value * u.ABmag, stsyn.band('galex,fuv')) 
+            source.renorm_band = 'galex,fuv' 
             source.sed = syn.spectrum.SourceSpectrum(syn.models.Empirical1D, points=wave << u.Angstrom, lookup_table=bb(wave))
         if ('Phoenix' in template.value):
             wave = np.linspace(100,30000,300) << u.Angstrom
@@ -174,9 +175,14 @@ def update_data(): # use this one for updating synphot templates
                 warning_box.text = f"log(g) value not in file (original error: {str(err)})"
                 return snr_results, spectrum_template
             phoenix.z = redshift.value
-            phoenix = phoenix.normalize(magnitude.value * u.ABmag, stsyn.band('galex,fuv'))
+            source.renorm_band = 'galex,fuv'
             source.sed = phoenix
-            
+
+        normalization_band = stsyn.band(source.renorm_band)
+        # only renormalize if the renorm checkbox is checked.
+        if panel.renorm.active:
+            source.sed.normalize(stellar_magnitude.value * u.ABmag, normalization_band) 
+
         flux_converted = syn.units.convert_flux(source.sed.waveset, source.sed(source.sed.waveset), FLUXUNIT)
 
         all_fluxes.extend(flux_converted.value)
@@ -250,8 +256,11 @@ class source_widget():
         self.redshift = Slider(title="Redshift", value=0.0, start=0., end=3.0, step=0.05, width=200)
         self.redshift.on_change("value", unlock_calcbutton)
 
-        self.magnitude = Slider(title="AB Magnitude", value=21., start=15., end=30.0, step=0.1, width=200)
-        self.magnitude.on_change("value", unlock_calcbutton)
+        self.stellar_magnitude = Slider(title="AB Magnitude", value=21., start=15., end=30.0, step=0.1, width=200)
+        self.stellar_magnitude.on_change("value", unlock_calcbutton)
+
+        self.renorm = Checkbox(label="Renormalize Spectrum", active=True)
+        self.renorm.on_change("active", self.renorm_callback)
 
         self.bb_temperature = Slider(title="Temperature [K]", value=10000., start=2000., end=70000.0, step=100., width=200)
         self.bb_temperature.on_change("value", unlock_calcbutton)
@@ -326,6 +335,13 @@ class source_widget():
             self.phoenix_logg.visible = False
         unlock_calcbutton(attr, old, new)
 
+    def renorm_callback(self, attr, old, new):
+        if new:
+            self.stellar_magnitude.visible = True
+        else:
+            self.stellar_magnitude.visible = False
+        unlock_calcbutton(attr, old, new)
+
 def add_source_callback(event):
     global source_num
     global sources
@@ -335,7 +351,7 @@ def add_source_callback(event):
     starparam = row(children=[new_source_widget.phoenix_metal, new_source_widget.phoenix_logg], width_policy = "fit")
     sources.append(new_source_widget)
     source_num += 1
-    new_source = column(children=[new_source_widget.template, new_source_widget.redshift, new_source_widget.magnitude, 
+    new_source = column(children=[new_source_widget.template, new_source_widget.redshift, new_source_widget.renorm, new_source_widget.stellar_magnitude, 
                                   new_source_widget.bb_temperature, starparam, new_source_widget.upload, new_source_widget.warning], 
                                   sizing_mode='fixed', max_width=300, width=250, height=300)
     print("Column Source", new_source)
@@ -388,8 +404,8 @@ hover = HoverTool(point_policy="snap_to_data",
 box1 = VArea(x="w" , y1="sn_upper", y2="sn_lower", fill_color=SNR_COLOR, fill_alpha=0.5)
 sn_plot.add_tools(hover)
 pts1 = sn_plot.scatter("wave", "snr", source=snr_results_all, fill_color=SNR_COLOR, line_color=SNR_COLOR, size=1)
-sn_plot.line('w', 'sn_upper', source=snr_results, line_width=3, line_color="white", line_dash="solid", line_alpha=0.9, legend_label='8m mirror')
-sn_plot.line('w', 'sn_lower', source=snr_results, line_width=3, line_color="white", line_dash="dashed", line_alpha=0.9, legend_label='6m mirror')
+sn_plot.line('w', 'sn_upper', source=snr_results, line_width=3, line_color="white", line_dash="solid", line_alpha=0.9, legend_label=f'{APERTURE_UPPER.to_value(u.m)}m mirror')
+sn_plot.line('w', 'sn_lower', source=snr_results, line_width=3, line_color="white", line_dash="dashed", line_alpha=0.9, legend_label=f'{APERTURE_LOWER.to_value(u.m)}m mirror')
 sn_plot.xaxis.axis_label = 'Wavelength [Angstrom]'
 sn_plot.yaxis.axis_label = 'S/N per pixel'
 

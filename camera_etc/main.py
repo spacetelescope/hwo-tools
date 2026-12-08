@@ -7,7 +7,7 @@ import copy
 import numpy as np, astropy.units as u 
 
 from bokeh.plotting import figure
-from bokeh.models import ColumnDataSource, HoverTool, Range1d, VArea
+from bokeh.models import ColumnDataSource, HoverTool, Range1d, VArea, Checkbox
 from bokeh.models.callbacks import CustomJS
 from bokeh.models.widgets import Slider, Div, Select, FileInput
 from bokeh.models.layouts import TabPanel, Tabs
@@ -30,7 +30,7 @@ spectra_library["Blackbody (set temperature below)"] = spectra_library["Flat (AB
 spectra_library["Phoenix Model (set temp, metallicity, and log(g) below)"] = spectra_library["Flat (AB)"]
 
 FLUXUNIT = u.ABmag
-APERTURE_UPPER = 8.0 * u.m
+APERTURE_UPPER = 10.0 * u.m
 APERTURE_LOWER = 6.0 * u.m
 
 source = None
@@ -177,8 +177,8 @@ snr_plot.yaxis.axis_label = 'Signal to Noise Ratio'
 snr_plot.xaxis.axis_label = 'Wavelength [Angstrom]'
 
 box1 = VArea(x="x" , y1="upper", y2="lower", fill_color="blue", fill_alpha=0.5) 
-snr_plot.line('x', 'upper', source=source1, legend_label="8m mirror", line_color="white", line_dash="solid", line_width=3, line_alpha=1.0) 
-snr_plot.line('x', 'lower', source=source1, legend_label="6m mirror", line_color="white", line_dash="dashed", line_width=3, line_alpha=1.0) 
+snr_plot.line('x', 'upper', source=source1, legend_label=f'{APERTURE_UPPER.to_value(u.m)}m mirror', line_color="white", line_dash="solid", line_width=3, line_alpha=1.0) 
+snr_plot.line('x', 'lower', source=source1, legend_label=f'{APERTURE_LOWER.to_value(u.m)}m mirror', line_color="white", line_dash="dashed", line_width=3, line_alpha=1.0) 
 pts1 = snr_plot.scatter('wave', 'snr', source=sourcea1, fill_color='blue', line_color="blue", size=8)
 box2 = VArea(x="x" , y1="upper", y2="lower", fill_color='orange', fill_alpha=0.5)
 snr_plot.line('x', 'upper', source=source2, line_dash="solid", line_color="white", line_width=3, line_alpha=1.0) 
@@ -219,14 +219,14 @@ def update_data(attrname, old, new):
     global source
     print("You have chosen template ", template.value)
 
-    source.set_sed(template.value, magnitude.value, 0., 0., library=spectra_library)
+    source.set_sed(template.value, stellar_magnitude.value, 0., 0., library=spectra_library, renorm=renorm.active)
 
     if ('Blackbody' in template.value):      #<---- update the blackbody curve here. 
        wave = np.linspace(100,30000,300) << u.Angstrom
        bb = syn.spectrum.SourceSpectrum(syn.models.BlackBody1D, temperature=bb_temperature.value)
        bb.z = redshift.value
-       bb = bb.normalize(magnitude.value * u.ABmag, stsyn.band('galex,fuv')) 
        source.sed = syn.spectrum.SourceSpectrum(syn.models.Empirical1D, points=wave, lookup_table=bb(wave))
+       source.renorm_band = "galex,fuv"
     if ('Phoenix' in template.value):
         wave = np.linspace(100,30000,300) << u.Angstrom
         temp = bb_temperature.value
@@ -251,12 +251,14 @@ def update_data(attrname, old, new):
             warning.text = f"log(g) value not in file (original error: {err})"
             return source1, source2, source3, source4
         phoenix.z = redshift.value
-        phoenix = phoenix.normalize(magnitude.value * u.ABmag, stsyn.band('galex,fuv'))
         source.sed = phoenix
+        source.renorm_band = "galex,fuv"
 
-    normalization_band = stsyn.band(spectra_library[template.value].band)
-    source.sed.normalize(magnitude.value * u.ABmag, normalization_band) 
-    print('Renorming to ', magnitude.value) 
+    normalization_band = stsyn.band(source.renorm_band)
+    # only renormalize if the renorm checkbox is checked.
+    if renorm.active:
+        source.sed.normalize(stellar_magnitude.value * u.ABmag, normalization_band) 
+        print('Renorming to ', stellar_magnitude.value) 
     print('SED Waveunits: ', source.sed.waveset.unit)
     print('SED Fluxunits: ', source.sed(source.sed.waveset).unit)
 
@@ -285,7 +287,7 @@ def update_data(attrname, old, new):
     sed_plot.y_range.start = np.max(flux_converted.value)+5.
     sed_plot.y_range.end = np.min(flux_converted.value)-5.
 
-    text = 'Normalized to ' + str(magnitude.value) + ' in the ' + str(spectra_library[template.value].band) + ' band'
+    text = 'Normalized to ' + str(stellar_magnitude.value) + ' in the ' + str(spectra_library[template.value].band) + ' band'
     sed_plot.title.text = text
     warning.text = ""
 
@@ -313,11 +315,20 @@ redshift_callback = CustomJS(args=dict(callhandler=callhandler), code="""
 """)
 redshift.js_on_change("value_throttled", redshift_callback) 
 
-magnitude = Slider(title="Magnitude (AB)", value=30.0, start=20.0, end=35., step=0.1, width=250) 
+renorm = Checkbox(label="Renormalize Spectrum", active=True)
+def renorm_callback(attr, old, new):
+    if new:
+        stellar_magnitude.visible = True
+    else:
+        stellar_magnitude.visible = False
+    update_data(False, False, False)
+renorm.on_change("active", renorm_callback)
+
+stellar_magnitude = Slider(title="Magnitude (AB)", value=30.0, start=20.0, end=35., step=0.1, width=250) 
 magnitude_callback = CustomJS(args=dict(callhandler=callhandler), code="""
     callhandler.data = { value: [cb_obj.value] }
 """)
-magnitude.js_on_change("value_throttled", magnitude_callback) 
+stellar_magnitude.js_on_change("value_throttled", magnitude_callback) 
 
 bb_temperature = Slider(title="Temperature [K]", value=10000., start=2000., end=70000.0, step=100., width=200)
 temperature_callback = CustomJS(args=dict(callhandler=callhandler), code="""
@@ -407,7 +418,7 @@ for w in [template]:
 update_data(False, False, False)
 
 starparam = row(children=[phoenix_metal, phoenix_logg], width_policy = "fit")
-controls = column(children=[exptime, template, redshift, magnitude, bb_temperature, starparam, upload, warning], sizing_mode='fixed', max_width=300, width=300, height=600) 
+controls = column(children=[exptime, template, redshift, renorm, stellar_magnitude, bb_temperature, starparam, upload, warning], sizing_mode='fixed', max_width=300, width=300, height=600) 
 controls_tab = TabPanel(child=controls, title='Controls')
 info_tab = TabPanel(child=Div(text = h.help()), title='Info')
 inputs = Tabs(tabs=[ controls_tab, info_tab], width=300) 

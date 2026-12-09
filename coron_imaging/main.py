@@ -629,7 +629,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         # 3 - pass the name of a filter IN the new set of filter bandpasses, to update_calculation.
         print(attr, old, new)
         self.parameters["filter_list"] = FILTERS[new]
-        print(self.parameters["filter_list"])
+        #print(self.parameters["filter_list"])
         self.parameters["wavelength"] = np.linspace(0.365, 1.8, 100) # have to reset the wavelength to allow the range check to pass. This will immediately be reset by each filter in turn.
         self.filter_list = pE.parse_input.parse_filters(self.parameters)
         self.reffilter.value=self.parameters["filter_list"][-1].name

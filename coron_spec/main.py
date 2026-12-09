@@ -323,10 +323,10 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
                 # print()
                 pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, mode="exposure_time")
                 ind_reflam = np.argmin(np.abs(self.observation.wavelength.value - wavelength_of_interest))
-                print("Reflam", ind_reflam, wavelength_of_interest)
-                print("Properties", self.parameters)
+                # print("Reflam", ind_reflam, wavelength_of_interest)
+                # print("Properties", self.parameters)
                 self.observation.obstime = self.observation.exptime[ind_reflam].to(u.hr) # seconds
-                print("Required Exptime", self.observation.exptime[ind_reflam])
+                # print("Required Exptime", self.observation.exptime[ind_reflam])
                 pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, mode="signal_to_noise")
             except UnboundLocalError:
                 self.warning.text = "<p style='color:Tomato;'>ERROR: Inputs out of bounds. Try again</p>"

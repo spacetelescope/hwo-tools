@@ -321,10 +321,6 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
                 # for line in self.parameters:
                 #     print(f" {line}:", self.parameters[line])
                 # print()
-                print("Scene", self.scene.__dict__)
-                print("Observation", self.observation.__dict__)
-                print("Observatory", self.observatory.__dict__)
-
                 pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, mode="exposure_time")
                 ind_reflam = np.argmin(np.abs(self.observation.wavelength.value - wavelength_of_interest))
                 print("Reflam", ind_reflam, wavelength_of_interest)

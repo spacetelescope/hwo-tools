@@ -69,8 +69,6 @@ class pyEDITHETC():
         self.parameters["separation"] = self.target_planet[sourceID]["semimajor_axis"]/self.parameters["distance"]
         self.angsep.value = self.target_planet[sourceID]["semimajor_axis"]/self.parameters["distance"]
 
-        
-
     def load_star(self, sourceID):
         star = self.target_star[sourceID]["spectrum"]
         self.parameters["magV"] = self.target_star[sourceID]["magV"] # Johnson V magnitude, specifically.

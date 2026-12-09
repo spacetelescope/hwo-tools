@@ -153,7 +153,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
                     options=list(self.target_star.keys()), width=250)
         self.star.on_change("value", self.star_callback)
 
-        self.stellar_magnitude = Slider(title="V Magnitude of Star", value=12., start=-6, end=20, step=0.1, direction="rtl", sizing_mode="stretch_width")
+        self.stellar_magnitude = Slider(title="V Magnitude of Star", value=4.8, start=-6, end=20, step=0.1, direction="rtl", sizing_mode="stretch_width")
         self.stellar_magnitude.on_change("value", self.stellarmag_callback)
 
         self.renorm = Checkbox(label="Renormalize Spectrum", active=True)
@@ -321,10 +321,16 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
                 # for line in self.parameters:
                 #     print(f" {line}:", self.parameters[line])
                 # print()
+                print("Scene", self.scene.__dict__)
+                print("Observation", self.observation.__dict__)
+                print("Observatory", self.observatory.__dict__)
+
                 pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, mode="exposure_time")
                 ind_reflam = np.argmin(np.abs(self.observation.wavelength.value - wavelength_of_interest))
-                #print(ind_reflam, wavelength_of_interest)
-                self.observation.obstime = self.observation.exptime[ind_reflam] # seconds
+                print("Reflam", ind_reflam, wavelength_of_interest)
+                print("Properties", self.parameters)
+                self.observation.obstime = self.observation.exptime[ind_reflam].to(u.hr) # seconds
+                print("Required Exptime", self.observation.exptime[ind_reflam])
                 pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, mode="signal_to_noise")
             except UnboundLocalError:
                 self.warning.text = "<p style='color:Tomato;'>ERROR: Inputs out of bounds. Try again</p>"
@@ -389,7 +395,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - SNR={np.round(self.newsnr.value, decimals=2)} - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"].to_value(u.hr)):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]).to_value(u.hr):0.3f})', [self.low_plot])]
         self.snr_plot.title.text =  title_text
         self.spec_plot.title.text = title_text
 
@@ -409,7 +415,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
             self.update_calculation(newvalues)
 
-            self.observation.obstime = (self.newexp.value * u.hr).to(u.s)
+            self.observation.obstime = self.newexp.value * u.hr
             #print((self.newexp.value * u.hr).to(u.s))
 
             try:
@@ -461,8 +467,6 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         self.update_calculation(newvalues)
 
-        self.observation.obstime = (self.newexp.value * u.hr).to(u.s)
-
         self.obsdata_low, self.baddata_low = self.snrcalc(6, newvalues, self.obsdata_low, self.baddata_low)
         self.obsdata_high, self.baddata_high = self.snrcalc(10, newvalues, self.obsdata_high, self.baddata_high)
 
@@ -473,7 +477,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - Exptime={np.round(self.newexp.value, decimals=2)} hrs - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"]):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]):0.3f})', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"].to_value(u.hr)):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"].to_value(u.hr)):0.3f})', [self.low_plot])]
         self.snr_plot.title.text = title_text
         self.spec_plot.title.text = title_text
 

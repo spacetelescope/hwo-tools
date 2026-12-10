@@ -8,7 +8,7 @@ import numpy as np, astropy.units as u
 from functools import partial
 
 from bokeh.plotting import figure
-from bokeh.models import ColumnDataSource, HoverTool, Range1d, VArea, Checkbox
+from bokeh.models import ColumnDataSource, HoverTool, Range1d, VArea, Checkbox, InlineStyleSheet
 from bokeh.layouts import row, column
 from bokeh.models.widgets import Slider, Select, Div, Button, FileInput
 from bokeh.models.layouts import TabPanel, Tabs
@@ -40,6 +40,8 @@ FLUXUNIT = u.erg / u.s / u.cm**2 / u.AA
 
 APERTURE_UPPER = 10.0 * u.m
 APERTURE_LOWER = 6.0 * u.m
+
+INPUT_STYLESHEET = InlineStyleSheet(css=".bk-input { background-color: #343434; }")
 
 hwo = Telescope() 
 hwo.set_from_hwome('EAC5')
@@ -274,7 +276,7 @@ class source_widget():
         self.phoenix_logg.on_change("value", unlock_calcbutton)
         self.phoenix_logg.visible = False
 
-        self.upload = FileInput(accept=[".txt", ".csv", ".ascii", ".fit", ".fits", ".asdf"], title="Upload a Spectrum (.txt or FITS format, 10 MiB max)", directory=False, multiple=False) # 1. list allowed extensions
+        self.upload = FileInput(accept=[".txt", ".csv", ".ascii", ".fit", ".fits", ".asdf"], title="Upload a Spectrum (.txt or FITS format, 10 MiB max)", directory=False, multiple=False, stylesheets=[INPUT_STYLESHEET]) # 1. list allowed extensions
         self.upload.on_change("filename", self.process_spectrum)
         self.warning = Div(text='<p></p>')
 

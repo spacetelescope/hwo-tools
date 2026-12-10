@@ -8,7 +8,7 @@ import datetime
 
 import numpy as np
 from bokeh.plotting import figure
-from bokeh.models import ColumnDataSource, Checkbox, Range1d, RadioGroup, RadioButtonGroup, HoverTool, VArea
+from bokeh.models import ColumnDataSource, Checkbox, Range1d, RadioGroup, RadioButtonGroup, HoverTool, VArea, InlineStyleSheet
 from bokeh.models.widgets import Slider, Div, Select, Button, FileInput
 from bokeh.models.layouts import TabPanel, Tabs
 from bokeh.layouts import row, column, layout
@@ -98,7 +98,7 @@ FILTERS = {"UVIS 0": sorted([
             #pE.Filter("CI_F1736",  center=1.736, bandwidth=0.128, type="IMAGER"),
             ], key=lambda x: x.center)
             }
-
+INPUT_STYLESHEET = InlineStyleSheet(css=".bk-input { background-color: #343434; }")
 class CoronImaging(pyedith_etc_common.pyEDITHETC):
     # classmethods
     target_planet, target_star = catalog.load_catalog()
@@ -231,8 +231,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.delta_mag = Slider(title="delta Mag", value=15., start=10, end=30.0, step=0.1, ) 
         self.delta_mag.on_change("value", self.dmag_callback)
 
-        self.upload = FileInput(accept=[".txt", ".csv", ".fit", ".fits", ".ascii", ".asdf"], title="Upload a Stellar Spectrum (.txt or FITS format, 10 MiB max)", directory=False, multiple=False) # 1. list allowed extensions
-        print(self.upload.elements)
+        self.upload = FileInput(accept=[".txt", ".csv", ".fit", ".fits", ".ascii", ".asdf"], title="Upload a Stellar Spectrum (.txt or FITS format, 10 MiB max)", directory=False, multiple=False, stylesheets=[INPUT_STYLESHEET]) # 1. list allowed extensions
         self.upload.on_change("filename", self.process_spectrum)
 
 

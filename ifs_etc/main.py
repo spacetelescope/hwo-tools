@@ -258,7 +258,7 @@ class source_widget():
         self.redshift = Slider(title="Redshift", value=0.0, start=0., end=3.0, step=0.05, width=200)
         self.redshift.on_change("value", unlock_calcbutton)
 
-        self.stellar_magnitude = Slider(title="AB Magnitude", value=21., start=15., end=30.0, step=0.1, width=200)
+        self.stellar_magnitude = Slider(title="AB Magnitude", value=21., start=5., end=30.0, step=0.1, width=200)
         self.stellar_magnitude.on_change("value", unlock_calcbutton)
 
         self.renorm = Checkbox(label="Renormalize Spectrum", active=True)

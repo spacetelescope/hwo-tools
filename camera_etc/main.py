@@ -326,7 +326,7 @@ def renorm_callback(attr, old, new):
     update_data(False, False, False)
 renorm.on_change("active", renorm_callback)
 
-stellar_magnitude = Slider(title="Magnitude (AB)", value=30.0, start=20.0, end=35., step=0.1, width=250) 
+stellar_magnitude = Slider(title="Magnitude (AB)", value=30.0, start=5.0, end=35., step=0.1, width=250) 
 magnitude_callback = CustomJS(args=dict(callhandler=callhandler), code="""
     callhandler.data = { value: [cb_obj.value] }
 """)

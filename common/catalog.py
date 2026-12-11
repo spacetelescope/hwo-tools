@@ -109,7 +109,7 @@ def load_spec(filename, label, filetype, magV=8, stellar_radius=1, planetary_rad
             spec = syn.spectrum.SpectralElement(Empirical1D, points=wavedata<<u.angstrom, lookup_table=fluxdata<<u.dimensionless_unscaled)
 
 
-    spec.normalize(magV, stsyn.band("johnson,v"), force="taper")
+    #spec.normalize(magV, stsyn.band("johnson,v"), force="taper")
 
     planet["Label"] = label
     planet["spectrum"] = spec

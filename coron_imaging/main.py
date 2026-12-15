@@ -150,8 +150,8 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         boxsnr = VArea(x="wavelength" , y1="snr_high", y2="snr_low", fill_color="blue", fill_alpha=0.5)
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_high, marker="x", color="red")
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_low, marker="x", color="red")
-        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, line_dash="solid", line_color='#82AFF6', line_alpha=0.5, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
-        self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, line_dash="dashed", line_color='#82AFF6', line_alpha=0.5, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
+        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, line_dash="solid", line_color='#82AFF6', line_alpha=0.5, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"])} hr)')
+        self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, line_dash="dashed", line_color='#82AFF6', line_alpha=0.5, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.add_glyph(self.polygon_data, boxsnr)
         ptssnr = self.snr_plot.scatter("wavelength", "snr", source=self.results_all)
         self.snr_plot.hover.renderers = [ptssnr]
@@ -497,7 +497,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - SNR={np.round(self.newsnr.value, decimals=2)} - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'Equivalent collecting area of a 10m circular mirror ({np.mean(self.obsdata_high.data["exptime"].to_value(u.hr)):0.3f} hr)', [self.high_plot]), (f'Equivalent collecting area of a 6m circular mirror ({np.mean(self.obsdata_low.data["exptime"].to_value(u.hr)):0.3f} hr)', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"].to_value(u.hr)):0.3f} hr)', [self.high_plot]), (f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"].to_value(u.hr)):0.3f} hr)', [self.low_plot])]
         self.snr_plot.title.text =  title_text
         self.spec_plot.title.text = title_text
 
@@ -613,7 +613,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - Exptime={np.round(self.newexp.value, decimals=2)} hrs - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'Equivalent collecting area of a 10m circular mirror ({np.mean(self.obsdata_high.data["exptime"]).to_value(u.hr):0.3f} hr)', [self.high_plot]), (f'Equivalent collecting area of a 6m circular mirror ({np.mean(self.obsdata_low.data["exptime"]).to_value(u.hr):0.3f} hr)', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"]).to_value(u.hr):0.3f} hr)', [self.high_plot]), (f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"]).to_value(u.hr):0.3f} hr)', [self.low_plot])]
         self.snr_plot.title.text = title_text
         self.spec_plot.title.text = title_text
 

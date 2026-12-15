@@ -30,7 +30,7 @@ spectra_library = {x: spectra_library[x] for x in spectra_library if "Blackbody"
 spectra_library["Blackbody (set temperature below)"] = spectra_library["Flat (AB)"]
 spectra_library["Phoenix Model (set temp, metallicity, and log(g) below)"] = spectra_library["Flat (AB)"]
 
-PAGE_TITLE = "HWO HRI Opt-IR Spectroscopy ETC"
+PAGE_TITLE = "HWO HRI Grism Spectroscopy ETC"
 WAVELENGTH_RANGE = [900, 25000]
 FLUX_COLOR = "firebrick"
 BG_COLOR = "aquamarine"

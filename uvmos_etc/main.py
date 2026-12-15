@@ -30,11 +30,13 @@ spectra_library = {x: spectra_library[x] for x in spectra_library if "Blackbody"
 spectra_library["Blackbody (set temperature below)"] = spectra_library["Flat (AB)"]
 spectra_library["Phoenix Model (set temp, metallicity, and log(g) below)"] = spectra_library["Flat (AB)"]
 
+PAGE_TITLE = "HWO UVI MOS Spectroscopy ETC"
 WAVELENGTH_RANGE = [900, 6500]
 FLUX_COLOR = "deepskyblue"
 BG_COLOR = "gold"
 SNR_COLOR = "orangered"
 MULTISOURCE = True
+
 
 FLUXUNIT = u.erg / u.s / u.cm**2 / u.AA
 
@@ -42,13 +44,18 @@ APERTURE_UPPER = 10.0 * u.m
 APERTURE_LOWER = 6.0 * u.m
 
 INPUT_STYLESHEET = InlineStyleSheet(css=".bk-input { background-color: #343434; }")
+NORMALIZATION_BANDS = {"GALEX FUV": "galex,fuv", "GALEX NUV": "galex,nuv", "SDSS u'": "sdss,u",
+                       "SDSS g'": "sdss,g", "Johnson V": "johnson,v", "Gaia G": "gaia,g", "SDSS r'": "sdss,r", "SDSS i'": "sdss,i", "2MASS J": "2mass,j", 
+                       "2MASS H": "2mass,h", "2MASS Ks": "2mass,ks"}
 
-hwo = Telescope() 
+hwo = Telescope()
 hwo.set_from_hwome('EAC5')
 suitable_instruments, suitable_bands = hwo.find_instrument_with(category="mos")
+# rewrite the band names to include the resolution
+suitable_bands = {f"{key} (R={hwo.telescope_bands[value][key]["resolution"]})": value for key, value in suitable_bands.items()}
 
 instrument = None
-exp = None
+exp = SourceMOSExposure()
 snr_results = ColumnDataSource(data={})
 snr_results_all = ColumnDataSource(data={})
 spectrum_template = []
@@ -62,17 +69,18 @@ run_compute = True
 # Set up layouts and add to document
 help_text = Div(text = h.help(), width=200) 
 help_panel = TabPanel(child=help_text, title='Info') 
-source_inputs = Tabs(tabs=[ help_panel], width=300)
+source_inputs = Tabs(tabs=[], width=300)
 
-warning_box = Div(text='<p></p>')
-grating = Select(title="Grating / Setting", value=list(suitable_bands.keys())[-1], width=200, \
+warning_box = Div(text="<span style='color:darkgray'><p>None</p></span")
+warning_panel = column(Div(text="<span style='color:lightgray'>Warnings and Errors:</span>"), warning_box)
+grating = Select(title="Grating / Setting", value=list(suitable_bands.keys())[-1], width=300, \
                  options=list(suitable_bands.keys()))
 
 #aperture= Slider(title="Aperture (meters)", value=7., start=6.0, end=8.0, step=0.1, width=200)
 
-exptime = Slider(title="Exposure Time [hr]", value=1.0, start=0.1, end=10.0, step=0.1, width=200)
+exptime = Slider(title="Exposure Time [hr]", value=1.0, start=0.1, end=10.0, step=0.1, width=300)
 
-flux_plot = figure(height=400, width=800, 
+flux_plot = figure(height=540, width=800, 
               tools="crosshair,pan,reset,save,box_zoom,wheel_zoom", outline_line_color='black', 
               x_range=WAVELENGTH_RANGE, y_range=[0, 4e-16], toolbar_location='right') 
 flux_plot.x_range=Range1d(*WAVELENGTH_RANGE,bounds=WAVELENGTH_RANGE)
@@ -83,7 +91,7 @@ flux_plot.xaxis.axis_label = 'Wavelength [Angstrom]'
 flux_plot.legend.background_fill_color = "#4f4f4f"
 flux_plot.legend.label_text_color = "#bfbfbf"
 
-sn_plot = figure(height=400, width=800, 
+sn_plot = figure(height=540, width=800, 
               tools="crosshair,pan,reset,save,box_zoom,wheel_zoom", outline_line_color='black', 
               x_range=WAVELENGTH_RANGE, y_range=[0, 40], toolbar_location='right')
 sn_plot.x_range=Range1d(*WAVELENGTH_RANGE,bounds=WAVELENGTH_RANGE)
@@ -96,14 +104,14 @@ def update_snr(band_name, instrument_name, exptime):
 
     instrument.add_exposure(exp)
     exp.exptime = exptime
-    warnings = ""
+    warnings = "<span style='color:darkgray'><p>None</p></span"
     hwo.effective_diameter = APERTURE_UPPER
     try:
         exp.calculate_snr(custom_band=band_name)
         snr_upper = exp.snr[0].value
         wave = exp.wave[0].value
     except syn.exceptions.SynphotError as err:
-        warnings = f"<span color='red'> {err} </span>"
+        warnings = f"<span style='color:red'> {err} </span>"
         wave = np.zeros(3)
         snr_upper = np.zeros_like(wave)
 
@@ -113,7 +121,7 @@ def update_snr(band_name, instrument_name, exptime):
         snr_lower = exp.snr[0].value
         wave = exp.wave[0].value
     except syn.exceptions.SynphotError as err:
-        warnings = f"<span color='red'> {err} </span>"
+        warnings = f"<span style='color:red'> {err} </span>"
         wave = np.zeros(3)
         snr_lower = np.zeros_like(wave)
 
@@ -150,8 +158,12 @@ def update_data(): # use this one for updating synphot templates
 
         exp.disable()
         
-        source = Source() 
-        source.set_sed(template.value, stellar_magnitude.value, redshift.value, 0., library=spectra_library, renorm=panel.renorm.active)
+        source = Source()
+        try:
+            source.set_sed(template.value, stellar_magnitude.value, redshift.value, 0., library=spectra_library, bandpass=NORMALIZATION_BANDS[panel.renormband.value], renorm=panel.renorm.active, force=True)
+        except syn.exceptions.SynphotError as err:
+            warning_box.text = f"<span style='color:red'>{str(err)}</span>"
+
 
         if ('Blackbody' in template.value):      #<---- update the blackbody curve here. 
             wave = np.linspace(100,30000,300) << u.Angstrom
@@ -169,12 +181,12 @@ def update_data(): # use this one for updating synphot templates
             except stsyn.exceptions.ParameterOutOfBounds as err:
                 spectrum_template.data = dict(w=wave, f=np.zeros_like(wave.value))
                 snr_results.data = dict(w=wave, sn = np.zeros_like(wave.value)) 
-                warning_box.text = str(err)
+                warning_box.text = f"<span style='color:red'>{str(err)}</span>"
                 return snr_results, spectrum_template
             except ValueError as err:
                 spectrum_template.data = dict(w=wave, f=np.zeros_like(wave.value))
                 snr_results.data = dict(w=wave, sn = np.zeros_like(wave.value)) 
-                warning_box.text = f"log(g) value not in file (original error: {str(err)})"
+                warning_box.text = f"<span style='color:red'>log(g) value not in file (original error: {str(err)})</span>"
                 return snr_results, spectrum_template
             phoenix.z = redshift.value
             source.renorm_band = 'galex,fuv'
@@ -183,7 +195,7 @@ def update_data(): # use this one for updating synphot templates
         normalization_band = stsyn.band(source.renorm_band)
         # only renormalize if the renorm checkbox is checked.
         if panel.renorm.active:
-            source.sed.normalize(stellar_magnitude.value * u.ABmag, normalization_band) 
+            source.sed.normalize(stellar_magnitude.value * u.ABmag, normalization_band, force=True ) 
 
         flux_converted = syn.units.convert_flux(source.sed.waveset, source.sed(source.sed.waveset), FLUXUNIT)
 
@@ -197,7 +209,9 @@ def update_data(): # use this one for updating synphot templates
 
     exp.verbose = True 
 
-    snrs, waves, snr_upper, snr_lower, wave, warnings = update_snr(grating.value, suitable_bands[grating.value], exptime.value * u.hr)
+    # We need to pass SYOTools the NON-ANNOTATED name of the grating...
+    clean_grating = grating.value.split()[0]
+    snrs, waves, snr_upper, snr_lower, wave, warnings = update_snr(clean_grating, suitable_bands[grating.value], exptime.value * u.hr)
     warning_box.text=warnings
 
     snr_upper_fixed = np.nan_to_num(snr_upper, nan=0)
@@ -261,6 +275,9 @@ class source_widget():
         self.stellar_magnitude = Slider(title="AB Magnitude", value=21., start=5., end=30.0, step=0.1, width=200)
         self.stellar_magnitude.on_change("value", unlock_calcbutton)
 
+        self.renormband = Select(title="Normalization Band", value="GALEX FUV", options=list(NORMALIZATION_BANDS.keys()), width=250)
+        self.renormband.on_change("value", unlock_calcbutton)
+
         self.renorm = Checkbox(label="Renormalize Spectrum", active=True)
         self.renorm.on_change("active", self.renorm_callback)
 
@@ -278,7 +295,7 @@ class source_widget():
 
         self.upload = FileInput(accept=[".txt", ".csv", ".ascii", ".fit", ".fits", ".asdf"], title="Upload a Spectrum (.txt or FITS format, 10 MiB max)", directory=False, multiple=False, stylesheets=[INPUT_STYLESHEET]) # 1. list allowed extensions
         self.upload.on_change("filename", self.process_spectrum)
-        self.warning = Div(text='<p></p>')
+        self.warning = Div(text="<span style='color:darkgray'><p>No Warning</p></span")
 
     def process_spectrum(self, attr, old, new):
         global sources
@@ -315,14 +332,16 @@ class source_widget():
                     self.template.value = input_filename
                     os.remove(f"../uploaded/{filename}") # don't clutter the upload directory
                     unlock_calcbutton(None, None, None)
-                except Exception as exc:
+                    self.warning.text = "<span style='color:darkgray'><p>No Warning</p></span"
+                except Exception as err:
                     #print(exc)
-                    self.warning.text = str(exc)
+                    self.warning.text = f"<span style='color:red'> {err} </span>"
         else:
-            self.warning.text = "File too large"
+            self.warning.text = "<span style='color:yellow'>File too large</span>"
 
     def template_callback(self, attr, old, new):
         print(attr, old, new)
+        self.renormband.value = [key for key, value in NORMALIZATION_BANDS.items() if value == spectra_library[new].band][0]
         if "Blackbody" in new:
             self.bb_temperature.visible = True
             self.phoenix_metal.visible = False
@@ -340,8 +359,10 @@ class source_widget():
     def renorm_callback(self, attr, old, new):
         if new:
             self.stellar_magnitude.visible = True
+            self.renormband.visible = True
         else:
             self.stellar_magnitude.visible = False
+            self.renormband.visible = False
         unlock_calcbutton(attr, old, new)
 
 def add_source_callback(event):
@@ -351,11 +372,12 @@ def add_source_callback(event):
     # create the new widget
     new_source_widget = source_widget()
     starparam = row(children=[new_source_widget.phoenix_metal, new_source_widget.phoenix_logg], width_policy = "fit")
+    magnitude = row(children=[new_source_widget.stellar_magnitude, new_source_widget.renormband])
     sources.append(new_source_widget)
     source_num += 1
-    new_source = column(children=[new_source_widget.template, new_source_widget.redshift, new_source_widget.renorm, new_source_widget.stellar_magnitude, 
+    new_source = column(children=[new_source_widget.template, new_source_widget.redshift, new_source_widget.renorm, magnitude,
                                   new_source_widget.bb_temperature, starparam, new_source_widget.upload, new_source_widget.warning], 
-                                  sizing_mode='fixed', max_width=300, width=250, height=300)
+                                  sizing_mode='fixed', max_width=300, width=250, height=360)
     print("Column Source", new_source)
     source_panel = TabPanel(child=new_source, title=f"Src {source_num}")
 
@@ -375,8 +397,6 @@ def initialize_setup():
     global spectrum_template
     global snr_results
     global instrument_info
-
-    exp = SourceMOSExposure()
 
     add_source_callback(None)
 
@@ -406,8 +426,8 @@ hover = HoverTool(point_policy="snap_to_data",
 box1 = VArea(x="w" , y1="sn_upper", y2="sn_lower", fill_color=SNR_COLOR, fill_alpha=0.5)
 sn_plot.add_tools(hover)
 pts1 = sn_plot.scatter("wave", "snr", source=snr_results_all, fill_color=SNR_COLOR, line_color=SNR_COLOR, size=1)
-sn_plot.line('w', 'sn_upper', source=snr_results, line_width=3, line_color="white", line_dash="solid", line_alpha=0.9, legend_label=f'{APERTURE_UPPER.to_value(u.m)}m mirror')
-sn_plot.line('w', 'sn_lower', source=snr_results, line_width=3, line_color="white", line_dash="dashed", line_alpha=0.9, legend_label=f'{APERTURE_LOWER.to_value(u.m)}m mirror')
+sn_plot.line('w', 'sn_upper', source=snr_results, line_width=3, line_color="white", line_dash="solid", line_alpha=0.9, legend_label=f'Equivalent collecting area of a {APERTURE_UPPER.to_value(u.m)}m circular mirror')
+sn_plot.line('w', 'sn_lower', source=snr_results, line_width=3, line_color="white", line_dash="dashed", line_alpha=0.9, legend_label=f'Equivalent collecting area of a {APERTURE_LOWER.to_value(u.m)}m circular mirror')
 sn_plot.xaxis.axis_label = 'Wavelength [Angstrom]'
 sn_plot.yaxis.axis_label = 'S/N per pixel'
 
@@ -436,16 +456,22 @@ exptime_callback = CustomJS(args=dict(source=source), code="""
     source.data = { value: [cb_obj.value] }
 """)
 exptime.on_change('value', unlock_calcbutton)
- 
 
-exposure_inputs = column(children=[grating, exptime], sizing_mode='fixed', max_width=300, width=300, height=600 )
-exposure_panel = TabPanel(child=exposure_inputs, title='Exposure')
-exposure_inputs = Tabs(tabs=[ exposure_panel ], width=300) 
 
-row1 = row(children=[source_inputs, flux_plot])
-row2 = row(children=[exposure_inputs, sn_plot])
-
+exposure_inputs = column(children=[exptime, grating])
 if MULTISOURCE:
-    curdoc().add_root(column(children=[row1, add_source, snr_compute, warning_box, row2]))
+    control_widgets = column(exposure_inputs, add_source, snr_compute, warning_panel, source_inputs) 
 else:
-    curdoc().add_root(column(children=[row1, snr_compute, warning_box, row2]))
+    control_widgets = column(exposure_inputs, snr_compute, warning_panel, source_inputs) 
+control_panel = TabPanel(child=control_widgets, title="Inputs")
+exposure_inputs = Tabs(tabs=[control_panel, help_panel], width=300)
+
+snr_panel = TabPanel(child=sn_plot, title="SNR")
+flux_panel = TabPanel(child=flux_plot, title="Flux")
+plot_panel = Tabs(tabs=[snr_panel, flux_panel])
+
+row1 = row(children=[exposure_inputs, plot_panel])
+
+doc = curdoc()
+doc.add_root(row1)
+doc.title = PAGE_TITLE

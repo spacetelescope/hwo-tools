@@ -29,6 +29,7 @@ spectra_library = {x: spectra_library[x] for x in spectra_library if "Blackbody"
 spectra_library["Blackbody (set temperature below)"] = spectra_library["Flat (AB)"]
 spectra_library["Phoenix Model (set temp, metallicity, and log(g) below)"] = spectra_library["Flat (AB)"]
 
+PAGE_TITLE = "HWO HRI/UVI MOS Imaging ETC"
 FLUXUNIT = u.ABmag
 APERTURE_UPPER = 10.0 * u.m
 APERTURE_LOWER = 6.0 * u.m
@@ -50,7 +51,9 @@ sourcea4 = ColumnDataSource(data=dict())
 suitable_instruments = {}
 template_to_start_with = "Flat (AB)"
 
-warning = Div(text='<p></p>')
+warning_box = Div(text="<span style='color:darkgray'><p>None</p></span")
+warning_panel = column(Div(text="<span style='color:lightgray'>Warnings and Errors:</span>"), warning_box)
+
 
 def update_snr(suitable_instruments, exptime):
     global source
@@ -94,7 +97,7 @@ def update_snr(suitable_instruments, exptime):
                 name.append(band_name)
                 allname.append(band_name)
             except (syn.exceptions.DisjointError, syn.exceptions.SynphotError) as err:
-                warnings = f"<p style='color:Tomato;'>{err}</p>"
+                warnings = f"<p style='color:red;'>{err}</p>"
                 pivotwave.append(band["effective_wavelength"].value)
                 snr_upper.append(0)
                 snr.append(0)
@@ -110,7 +113,7 @@ def update_snr(suitable_instruments, exptime):
                 wave.append(band["effective_wavelength"].value)
                 allname.append(band_name)
             except (syn.exceptions.DisjointError, syn.exceptions.SynphotError) as err:
-                warnings = f"<p style='color:Tomato;'>{err}</p>"
+                warnings = f"<p style='color:red;'>{err}</p>"
                 snr_lower.append(0)
                 snr.append(0)
                 wave.append(band["effective_wavelength"].value)
@@ -179,8 +182,8 @@ snr_plot.yaxis.axis_label = 'Signal to Noise Ratio'
 snr_plot.xaxis.axis_label = 'Wavelength [Angstrom]'
 
 box1 = VArea(x="x" , y1="upper", y2="lower", fill_color="blue", fill_alpha=0.5) 
-snr_plot.line('x', 'upper', source=source1, legend_label=f'{APERTURE_UPPER.to_value(u.m)}m mirror', line_color="white", line_dash="solid", line_width=3, line_alpha=1.0) 
-snr_plot.line('x', 'lower', source=source1, legend_label=f'{APERTURE_LOWER.to_value(u.m)}m mirror', line_color="white", line_dash="dashed", line_width=3, line_alpha=1.0) 
+snr_plot.line('x', 'upper', source=source1, legend_label=f'Equivalent collecting area of a {APERTURE_UPPER.to_value(u.m)}m circular mirror', line_color="white", line_dash="solid", line_width=3, line_alpha=1.0) 
+snr_plot.line('x', 'lower', source=source1, legend_label=f'Equivalent collecting area of a {APERTURE_LOWER.to_value(u.m)}m circular mirror', line_color="white", line_dash="dashed", line_width=3, line_alpha=1.0) 
 pts1 = snr_plot.scatter('wave', 'snr', source=sourcea1, fill_color='blue', line_color="blue", size=8)
 box2 = VArea(x="x" , y1="upper", y2="lower", fill_color='orange', fill_alpha=0.5)
 snr_plot.line('x', 'upper', source=source2, line_dash="solid", line_color="white", line_width=3, line_alpha=1.0) 
@@ -242,7 +245,7 @@ def update_data(attrname, old, new):
             source2.data = dict(w=[0.3], sn = [0], desc=[""]) 
             source3.data = dict(w=[0.8], sn = [0], desc=[""]) 
             source4.data = dict(w=[1.2], sn = [0], desc=[""]) 
-            warning.text = str(err)
+            warning_box.text = f"<span style='color:red'> {err} </span>"
             return source1, source2, source3, source4
         except ValueError as err:
             spectrum_template.data = dict(w=wave, f=np.zeros_like(wave.value))
@@ -250,7 +253,7 @@ def update_data(attrname, old, new):
             source2.data = dict(w=[0.3], sn = [0], desc=[""]) 
             source3.data = dict(w=[0.8], sn = [0], desc=[""]) 
             source4.data = dict(w=[1.2], sn = [0], desc=[""]) 
-            warning.text = f"log(g) value not in file (original error: {err})"
+            warning_box.text = f"<span style='color:red'>log(g) value not in file (original error: {err})</span>"
             return source1, source2, source3, source4
         phoenix.z = redshift.value
         source.sed = phoenix
@@ -269,7 +272,7 @@ def update_data(attrname, old, new):
     spectrum_template.data = {'w': source.sed.waveset.value, 'f': flux_converted.value}    
 
     snrs, waves, allnames, snrs_upper, snrs_lower, pivots, names, warnings = update_snr(suitable_instruments, [exptime.value] * u.hr) 
-    warning.text=warnings
+    warning_box.text=warnings
 
     source1.data = dict(x=pivots[0], upper=snrs_upper[0], lower=snrs_lower[0], desc=names[0]) 
     source2.data = dict(x=pivots[1], upper=snrs_upper[1], lower=snrs_lower[1], desc=names[1]) 
@@ -291,7 +294,7 @@ def update_data(attrname, old, new):
 
     text = 'Normalized to ' + str(stellar_magnitude.value) + ' in the ' + str(spectra_library[template.value].band) + ' band'
     sed_plot.title.text = text
-    warning.text = ""
+    warning_box.text = "<span style='color:darkgray'><p>None</p></span"
 
     return source1, source2, source3, source4, sourcea1, sourcea2, sourcea3, sourcea4
 
@@ -406,10 +409,10 @@ def process_spectrum(attr, old, new):
             template.value = input_filename
             os.remove(f"../uploaded/{filename}") # don't clutter the upload directory
             update_data("","","")
-        except Exception as exc:
-            warning.text = str(exc)
+        except Exception as err:
+            warning_box.text = f"<span style='color:red'> {err} </span>"
     else:
-        warning.text = "File too large"
+        warning_box.text = "<span style='color:yellow'>File too large</span>"
 
 upload.on_change("filename", process_spectrum)
 
@@ -420,13 +423,14 @@ for w in [template]:
 update_data(False, False, False)
 
 starparam = row(children=[phoenix_metal, phoenix_logg], width_policy = "fit")
-controls = column(children=[exptime, template, redshift, renorm, stellar_magnitude, bb_temperature, starparam, upload, warning], sizing_mode='fixed', max_width=300, width=300, height=600) 
+controls = column(children=[exptime, template, redshift, renorm, stellar_magnitude, bb_temperature, starparam, upload, warning_panel], sizing_mode='fixed', max_width=300, width=300, height=600) 
 controls_tab = TabPanel(child=controls, title='Controls')
 info_tab = TabPanel(child=Div(text = h.help()), title='Info')
 inputs = Tabs(tabs=[ controls_tab, info_tab], width=300) 
 plots = Tabs(tabs=[ TabPanel(child=snr_plot, title='SNR'), TabPanel(child=sed_plot, title='SED') ]) 
 
-
-curdoc().add_root(row(children=[inputs, plots])) 
-curdoc().add_root(callhandler) 
-curdoc().add_root(source1) 
+doc = curdoc()
+doc.add_root(row(children=[inputs, plots])) 
+doc.add_root(callhandler) 
+doc.add_root(source1)
+doc.title = PAGE_TITLE

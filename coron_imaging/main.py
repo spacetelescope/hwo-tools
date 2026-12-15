@@ -33,6 +33,7 @@ pyedith_logger.addHandler(logging.StreamHandler(stringlogging))
 pyedith_logger.setLevel(logging.ERROR)
 
 
+PAGE_TITLE = "HWO Coronagraphic Imaging ETC"
 param_snr=10
 FILTERS = {"UVIS 0": sorted([
             # EAC5 CI_VIS_DI
@@ -149,8 +150,8 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         boxsnr = VArea(x="wavelength" , y1="snr_high", y2="snr_low", fill_color="blue", fill_alpha=0.5)
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_high, marker="x", color="red")
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_low, marker="x", color="red")
-        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, line_dash="solid", line_color='#82AFF6', line_alpha=0.5, legend_label=f'10m mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
-        self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, line_dash="dashed", line_color='#82AFF6', line_alpha=0.5, legend_label=f'6m mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
+        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, line_dash="solid", line_color='#82AFF6', line_alpha=0.5, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.mean(self.obsdata_high.data["exptime"])} hr)')
+        self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, line_dash="dashed", line_color='#82AFF6', line_alpha=0.5, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.mean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.add_glyph(self.polygon_data, boxsnr)
         ptssnr = self.snr_plot.scatter("wavelength", "snr", source=self.results_all)
         self.snr_plot.hover.renderers = [ptssnr]
@@ -175,7 +176,8 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         # Can't set up the callback here because we need to define its callback (recalculate_snr) first.
         self.snr_compute.on_click(partial(self.recalculate_snr, self.inputs))
 
-        self.warning = Div(text='<p></p>')
+        self.warning_box = Div(text="<span style='color:darkgray'><p>None</p></span")
+        self.warning_panel = column(Div(text="<span style='color:lightgray'>Warnings and Errors:</span>"), self.warning_box)
 
         self.info_panel = Div(sizing_mode="inherit", text="pyEDITH is a Python-based coronagraphic exposure time calculator built for the Habitable Worlds Observatory (HWO)." +
                     "<p>It is designed to simulate wavelength-dependent exposure times and SNR for both photometric and spectroscopic direct imaging observations. pyEDITH interfaces with engineering specifications defined by the HWO exploratory analytic cases, and allows the user to provide target system information, as well as alter observatory parameters for trade studies, to calculate synthetic HWO observations of Earth-like exoplanets. pyEDITH has heritage from the exposure time calculator built for the Altruistic Yield Optimizer (<a href='https://ui.adsabs.harvard.edu/abs/2014ApJ...795..122S/abstract'>C.C. Stark et al., 2014</a>), and has been validated against the AYO, exoSIMS, and EBS exposure time calculators." +
@@ -247,10 +249,10 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         def exp_snr_callback(active, old, new):
             if (new == 0):
                 self.controls.children = [self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.reffilter, self.hrpanel1, self.star, self.renorm, self.starparam,
-                                          self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning]
+                                          self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning_panel]
             elif new == 1:
                 self.controls.children = [self.intro, self.exp_snr_toggle, self.newexp, self.photbands, self.reffilter, self.hrpanel1, self.star, self.renorm, self.starparam,
-                                          self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.snr_compute, self.upload, self.warning]
+                                          self.distance, self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.snr_compute, self.upload, self.warning_panel]
             #controls.change.emit()
             #outputs.change.emit()
 
@@ -258,9 +260,9 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         # this is the initial for-exptime selection
         self.controls.children=[self.intro, self.exp_snr_toggle, self.newsnr, self.photbands, self.reffilter, self.hrpanel1, self.star, self.renorm, self.starparam, self.distance, 
-                                self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning]
+                                self.hrpanel2, self.planet, self.angsep, self.hrpanel3, self.exptime_compute, self.upload, self.warning_panel]
 
-        outputs = Tabs(tabs=[self.spec_panel, self.snr_panel, self.info_panel], sizing_mode="inherit")
+        outputs = Tabs(tabs=[self.snr_panel, self.spec_panel, self.info_panel], sizing_mode="inherit")
         plots = column(children=[outputs], sizing_mode='fixed', width=640, height=480)
         l = layout([[self.controls, plots]],sizing_mode='fixed', width=960, height=480)
 
@@ -383,13 +385,13 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, ETC_validation=False, mode="exposure_time")
             self.observation.obstime = self.observation.exptime # seconds
         except UnboundLocalError:
-            self.warning.text = "<p style='color:Tomato;'>ERROR: Inputs out of bounds. Try again</p>"
+            self.warning_box.text = "<p style='color:red;'>ERROR: Inputs out of bounds. Try again</p>"
             self.exptime_compute.label = "Compute"
             obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "band_hi": [], "band_lo": [], "noise_hi": [], "noise_lo": [], "snr": []}
             baddata.data={"wavelength": np.asarray([x.center for x in self.filter_list])}
             return obsdata, baddata
         except Exception as err:
-            self.warning.text = f"<p style='color:Tomato;'>{str(err)}</p>"
+            self.warning_box.text = f"<p style='color:red;'>{str(err)}</p>"
             self.exptime_compute.label = "Compute"
             obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "band_hi": [], "band_lo": [], "noise_hi": [], "noise_lo": [], "snr": []}
             baddata.data={"wavelength": np.asarray([x.center for x in self.filter_list])}
@@ -420,11 +422,11 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
                                                         set_below_zero=0., # if the fake data falls below zero, set the data point as this. default = NaN
                                                         )
             except UnboundLocalError:
-                self.warning.text = "<p style='color:Tomato;'>ERROR: Inputs out of bounds. Try again</p>"
+                self.warning_box.text = "<p style='color:red;'>ERROR: Inputs out of bounds. Try again</p>"
                 self.exptime_compute.label = "Compute"
                 #self.obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "noise_hi": [], "noise_lo": [], "snr": []}
             except Exception as err:
-                self.warning.text = f"<p style='color:Tomato;'>{str(err)}</p>"
+                self.warning_box.text = f"<p style='color:red;'>{str(err)}</p>"
                 self.exptime_compute.label = "Compute"
                 #self.obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "noise_hi": [], "noise_lo": [], "snr": []}
 
@@ -435,9 +437,9 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             #print("SNR", newsnr.value * np.ones_like(observation.wavelength.value))
             #print("Exptime", observation.exptime)
             #if any(np.isinf(self.observation.exptime)):
-            #    self.warning.text = "<p style='color:Gold;'>WARNING: Planet outside OWA or inside IWA. Hardcoded infinity results.</p>"
+            #    self.warning_box.text = "<p style='color:Gold;'>WARNING: Planet outside OWA or inside IWA. Hardcoded infinity results.</p>"
             #else:
-            #    self.warning.text = "<p></p>"
+            #    self.warning_box.text = "<p></p>"
 
             print("Obs", obs)
             print("Noise", noise)
@@ -468,7 +470,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         newwarnings = "".join(newwarnings)
         warningslist = newwarnings.split("\n")
-        self.warning.text += " ".join(list(set(warningslist)))
+        self.warning_box.text += " ".join(list(set(warningslist)))
 
         obsdata.data={"wavelength": wave_filters[good], "exptime": exptime_filters[good], "FpFs": fpfs_filters[good], 
                     "obs": obs_filters[good], "noise_hi": noise_hi[good], "noise_lo": noise_lo[good], 
@@ -495,7 +497,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - SNR={np.round(self.newsnr.value, decimals=2)} - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"].to_value(u.hr)):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"].to_value(u.hr)):0.3f})', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'Equivalent collecting area of a 10m circular mirror ({np.mean(self.obsdata_high.data["exptime"].to_value(u.hr)):0.3f} hr)', [self.high_plot]), (f'Equivalent collecting area of a 6m circular mirror ({np.mean(self.obsdata_low.data["exptime"].to_value(u.hr)):0.3f} hr)', [self.low_plot])]
         self.snr_plot.title.text =  title_text
         self.spec_plot.title.text = title_text
 
@@ -527,12 +529,12 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             try:
                 pE.calculate_exposure_time_or_snr(self.observation, self.scene, self.observatory, ETC_validation=False, mode="signal_to_noise")
             except UnboundLocalError:
-                self.warning.text = "<p style='color:Tomato;'>ERROR: Inputs out of bounds. Try again</p>"
+                self.warning_box.text = "<p style='color:red;'>ERROR: Inputs out of bounds. Try again</p>"
                 self.exptime_compute.label = "Compute"
                 obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "band_hi": [], "band_lo": [], "noise_hi": [], "noise_lo": [], "snr": []}
                 baddata.data={"wavelength": np.asarray([x.center for x in self.parameters["filter_list"]])}
             except Exception as err:
-                self.warning.text = f"<p style='color:Tomato;'>{str(err)}</p>"
+                self.warning_box.text = f"<p style='color:red;'>{str(err)}</p>"
                 self.exptime_compute.label = "Compute"
                 obsdata.data={"wavelength": [], "exptime": [], "FpFs": [], "obs": [], "band_hi": [], "band_lo": [], "noise_hi": [], "noise_lo": [], "snr": []}
                 baddata.data={"wavelength": np.asarray([x.center for x in self.parameters["filter_list"]])}
@@ -543,9 +545,9 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
             #print("SNR", newsnr.value * np.ones_like(observation.wavelength.value))
             #print("Exptime", observation.exptime)
             if any(np.isinf(self.observation.exptime)):
-                self.warning.text = "<p style='color:Gold;'>WARNING: Planet outside OWA or inside IWA. Hardcoded infinity results.</p>"
+                self.warning_box.text = "<p style='color:Gold;'>WARNING: Planet outside OWA or inside IWA. Hardcoded infinity results.</p>"
             else:
-                self.warning.text = "<p></p>"
+                self.warning_box.text = "<span style='color:darkgray'><p>None</p></span"
             obs, noise = pE.utils.synthesize_observation(self.observation.fullsnr,
                                                     self.scene, 
                                                     random_seed=2026, # seed defaults to None
@@ -581,7 +583,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         newwarnings = "".join(newwarnings)
         warningslist = newwarnings.split("\n")
-        self.warning.text += " ".join(list(set(warningslist)))
+        self.warning_box.text += " ".join(list(set(warningslist)))
 
         obsdata.data={"wavelength": wave_filters[good], "exptime": exptime_filters[good], "FpFs": fpfs_filters[good], 
                     "obs": obs_filters[good], "noise_hi": noise_hi[good], "noise_lo": noise_lo[good], 
@@ -611,7 +613,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
 
         #print("New Data", obsdata.data)
         title_text = f"{self.planet.value} - {self.star.value} - {np.round(self.distance.value, decimals=2)} pc - {np.round(self.angsep.value, decimals=2)} arcsec - Exptime={np.round(self.newexp.value, decimals=2)} hrs - {self.EACS[self.eac_buttons.active]}"
-        self.snr_plot.legend.items = [(f'10m mirror ({np.mean(self.obsdata_high.data["exptime"]).to_value(u.hr):0.3f})', [self.high_plot]), (f'6m mirror ({np.mean(self.obsdata_low.data["exptime"]).to_value(u.hr):0.3f})', [self.low_plot])]
+        self.snr_plot.legend.items = [(f'Equivalent collecting area of a 10m circular mirror ({np.mean(self.obsdata_high.data["exptime"]).to_value(u.hr):0.3f} hr)', [self.high_plot]), (f'Equivalent collecting area of a 6m circular mirror ({np.mean(self.obsdata_low.data["exptime"]).to_value(u.hr):0.3f} hr)', [self.low_plot])]
         self.snr_plot.title.text = title_text
         self.spec_plot.title.text = title_text
 
@@ -748,14 +750,17 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
                         self.target_star[input_filename] = newstar
                     self.star.value = input_filename
                     os.remove(f"../uploaded/{filename}") # don't clutter the upload directory
+                    self.warning_box.text = "<span style='color:darkgray'><p>No Warning</p></span"
                     self.star_callback([],[],input_filename)
-                except Exception as exc:
-                    self.warning.text = str(exc)
+                except Exception as err:
+                    #print(exc)
+                    self.warning_box.text = f"<span style='color:red'> {err} </span>"
         else:
-            self.warning.text = "File too large"
+            self.warning_box.text = "<span style='color:yellow'>File too large</span>"
 
 
 coron_imaging = CoronImaging()
 
 
 coron_imaging.load_initial()
+curdoc().title = PAGE_TITLE

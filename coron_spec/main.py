@@ -466,8 +466,6 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         wavelength_of_interest = self.parameters["wavelength_of_interest"]
 
-        self.update_calculation(newvalues)
-
         self.obsdata_low, self.baddata_low = self.snrcalc(6, newvalues, self.obsdata_low, self.baddata_low)
         self.obsdata_high, self.baddata_high = self.snrcalc(10, newvalues, self.obsdata_high, self.baddata_high)
 

@@ -191,10 +191,10 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.eac_buttons = RadioButtonGroup(labels=self.EACS, active=0)
         self.eac_buttons.on_change("active", self.eac_callback)
 
-        self.newsnr  = Slider(title="Target SNR", value=10., start=0.1, end=100.0, step=0.1, ) 
+        self.newsnr  = Slider(title="Target SNR", value=1., start=0.1, end=100.0, step=0.1, ) 
         self.newsnr.on_change("value", self.snr_callback)
 
-        self.newexp  = Slider(title="Target Exposure Time (hrs)", value=10, start=0.1, end=1000.0, step=0.1, )
+        self.newexp  = Slider(title="Target Exposure Time (hrs)", value=1., start=0.1, end=1000.0, step=0.1, )
         self.newexp.on_change("value", self.exp_callback)
 
         self.photbands= Select(title="Photometric Bands", value="UVIS 1", 
@@ -211,7 +211,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
                     options=list(self.target_star.keys()), width=250) 
         self.star.on_change("value", self.star_callback)
 
-        self.stellar_magnitude = Slider(title="V Magnitude of Star", value=4.8, start=-6, end=20, step=0.1, direction="rtl", sizing_mode="stretch_width") 
+        self.stellar_magnitude = Slider(title="V Magnitude of Star", value=4.8, start=-6, end=20, step=0.1, direction="rtl" , width=150) 
         self.stellar_magnitude.on_change("value", self.stellarmag_callback)
 
         self.renorm = Checkbox(label="Renormalize Spectrum", active=True)
@@ -280,6 +280,7 @@ class CoronImaging(pyedith_etc_common.pyEDITHETC):
         self.parameters["wavelength"] = np.linspace(0.365, 1.8, 100)
         self.parameters["filter_list"] = FILTERS["UVIS 1"]
         self.parameters["filt"] = [x for x in self.parameters["filter_list"] if x.name == "CI_1E592.9"][0]
+        self.parameters["npix_multiplier"] = 1
         self.parameters["CRb_multiplier"] = 2. # factor to multiply the background by (used for differential imaging)
         #self.parameters["photometric_aperture_radius"] = None#0.85 # radius of the photometric aperture in units of lambda/D
         self.parameters["psf_trunc_ratio"] = 0.3 # truncate the off-axis PSFs at this level 

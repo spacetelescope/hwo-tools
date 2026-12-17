@@ -39,10 +39,10 @@ INPUT_STYLESHEET = InlineStyleSheet(css=".bk-input { background-color: #343434; 
 configuration = pE.Observatory._load_eac_configuration("EAC5")
 print("Initial_Configuration", configuration[MODE].keys())
 FILTERS = {}
-resolution = 50
+resolution = {"uv": 7, "vis": 140, "nir": 70, "bridge": 140}
 for band in configuration[MODE].keys():
     wave_range = configuration[MODE][band]["wavelength_range"]
-    FILTERS[f"{band} (R={resolution})"] = [pE.Filter(f"{band} (R={resolution})", low=wave_range[0], high=wave_range[1], resolution=resolution, type=MODE)]
+    FILTERS[f"{band} (R={resolution[band]})"] = [pE.Filter(f"{band} (R={resolution[band]})", low=wave_range[0], high=wave_range[1], resolution=resolution[band], type=MODE)]
 
 param_snr=10
 
@@ -92,12 +92,12 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         self.snr_plot = figure(height=540, title=f"", x_axis_label='microns', y_axis_label='SNR', tools=("crosshair,pan,reset,save,box_zoom,wheel_zoom"), toolbar_location="below")
         self.snr_plot.add_tools(hover)
         boxsnr = VArea(x="wavelength" , y1="snr_high", y2="snr_low", fill_color="teal", fill_alpha=0.5)
-        self.snr_plot.line("wavelength", "snr", source=self.obsdata_high, line_dash="solid", line_color="#82F6D1", line_width=1, line_alpha=0.8, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"])} hr)')
+        self.high_plot = self.snr_plot.line("wavelength", "snr", source=self.obsdata_high, line_dash="solid", line_color="#82F6D1", line_width=1, line_alpha=0.8, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"])} hr)')
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_high, marker="x", color="red")
-        self.snr_plot.line("wavelength", "snr", source=self.obsdata_low, line_dash="dashed", line_color='#82F6D1', line_width=1, line_alpha=0.8, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"])} hr)')
+        self.low_plot = self.snr_plot.line("wavelength", "snr", source=self.obsdata_low, line_dash="dashed", line_color='#82F6D1', line_width=1, line_alpha=0.8, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.scatter("wavelength", 0, source=self.baddata_low, marker="x", color="red")
-        self.high_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"])} hr)')
-        self.low_plot = self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"])} hr)')
+        self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_high, line_width=1, legend_label=f'Equivalent collecting area of a 10m circular mirror ({np.nanmean(self.obsdata_high.data["exptime"])} hr)')
+        self.snr_plot.segment(x0='band_lo', y0='snr', x1='band_hi', y1='snr', source=self.obsdata_low, line_width=1, legend_label=f'Equivalent collecting area of a 6m circular mirror ({np.nanmean(self.obsdata_low.data["exptime"])} hr)')
         self.snr_plot.add_glyph(self.polygon_data, boxsnr)
         ptssnr = self.snr_plot.scatter("wavelength", "snr", source=self.results_all, color="aquamarine")
         self.snr_plot.hover.renderers = [ptssnr]
@@ -138,17 +138,17 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         self.eac_buttons = RadioButtonGroup(labels=self.EACS, active=0)
         self.eac_buttons.on_change("active", self.eac_callback)
 
-        self.newsnr  = Slider(title="Target SNR", value=10., start=0.1, end=100.0, step=0.1, )
+        self.newsnr  = Slider(title="Target SNR", value=1., start=0.1, end=100.0, step=0.1, )
         self.newsnr.on_change("value", self.snr_callback)
 
-        self.newexp  = Slider(title="Target Exposure Time (hrs)", value=10, start=0.1, end=1000.0, step=0.1, )
+        self.newexp  = Slider(title="Target Exposure Time (hrs)", value=1, start=0.1, end=1000.0, step=0.1, )
         self.newexp.on_change("value", self.exp_callback)
 
-        self.photbands= Select(title="Spectroscopic Bands", value="vis (R=50)", 
+        self.photbands= Select(title="Spectroscopic Bands", value="vis (R=140)", 
                 options=list(FILTERS.keys()), width=250)
         self.photbands.on_change("value", self.photbands_callback)
 
-        self.refwave= Slider(title="Wavelength of Interest", value=FILTERS["vis (R=50)"][0].center.value, start=FILTERS["vis (R=50)"][0].low.value, end=FILTERS["vis (R=50)"][0].high.value, step=0.01)
+        self.refwave= Slider(title="Wavelength of Interest", value=FILTERS["vis (R=140)"][0].center.value, start=FILTERS["vis (R=140)"][0].low.value, end=FILTERS["vis (R=140)"][0].high.value, step=0.01)
         self.refwave.on_change("value", self.refwave_callback)
 
         self.newdiameter  = Slider(title="Mirror Diameter", value=8.7, start=6, end=8, step=0.1, )
@@ -158,7 +158,7 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
                     options=list(self.target_star.keys()), width=250)
         self.star.on_change("value", self.star_callback)
 
-        self.stellar_magnitude = Slider(title="V Magnitude of Star", value=4.8, start=-6, end=20, step=0.1, direction="rtl", sizing_mode="stretch_width")
+        self.stellar_magnitude = Slider(title="V Magnitude of Star", value=4.8, start=-6, end=20, step=0.1, direction="rtl" , width=150)
         self.stellar_magnitude.on_change("value", self.stellarmag_callback)
 
         self.renorm = Checkbox(label="Renormalize Spectrum", active=True)
@@ -226,11 +226,12 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
 
         # observation parameters
         # set up wavelengths
-        self.parameters["wavelength"] = np.linspace(0.2, 2.0, 1000)
-        self.parameters["filter_list"] = FILTERS["vis (R=50)"]
-        self.parameters["filt"] = [x for x in self.parameters["filter_list"] if x.name == "vis (R=50)"][0]
+        self.parameters["wavelength"] = np.linspace(0.2, 2.0, 2000)
+        self.parameters["filter_list"] = FILTERS["vis (R=140)"]
+        self.parameters["filt"] = [x for x in self.parameters["filter_list"] if x.name == "vis (R=140)"][0]
 
         self.parameters["nlambd"] = len(self.parameters["wavelength"]) # number of wavelengths
+        self.parameters["npix_multiplier"] = 6
         self.parameters["snr"] = param_snr # the SNR you want for each spectral bin
         self.parameters["CRb_multiplier"] = 2. # factor to multiply the background by (used for differential imaging)
         #self.parameters["photometric_aperture_radius"] = None#0.85 # radius of the photometric aperture in units of lambda/D
@@ -492,13 +493,14 @@ class CoronSpec(pyedith_etc_common.pyEDITHETC):
         # 2 - reset the "wavelength of interest" to be valid for the new set of bandpasses
         # 3 - pass the name of a filter IN the new set of filter bandpasses, to update_calculation.
         self.parameters["filter_list"] = FILTERS[new]
-        self.parameters["wavelength"] = np.linspace(0.2, 2.0, 1000) # have to reset the wavelength to allow the range check to pass. This will immediately be reset by each filter in turn.
+        self.parameters["wavelength"] = np.linspace(0.2, 2.0, 2000) # have to reset the wavelength to allow the range check to pass. This will immediately be reset by each filter in turn.
+        self.parameters["npix_multiplier"] = 6 * 140/self.parameters["filter_list"][0].resolution
         self.filter_list = pE.parse_input.parse_filters(self.parameters)
         self.refwave.value=self.parameters["filter_list"][0].center.value
         self.refwave.start=self.parameters["filter_list"][0].low.value
         self.refwave.end=self.parameters["filter_list"][0].high.value
         self.parameters["wavelength_of_interest"] = [self.parameters["filter_list"][0].center.to_value(u.micron)]
-        self.inputs.data.update({"new_filtstr": [self.parameters["filter_list"][-1].name], "scene": [True]})
+        self.inputs.data.update({"new_filtstr": [self.parameters["filter_list"][0].name], "scene": [True]})
 
     def renorm_callback(self, attr, old, new):
         self.parameters["renorm"] = new
